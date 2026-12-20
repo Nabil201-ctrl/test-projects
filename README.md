@@ -6,13 +6,15 @@ Sample applications for testing Deplogram deployments across multiple runtimes.
 
 ```
 test-projects/
-├── php/           # PHP (index.php + composer.json)
-├── node/          # Node.js (server.js + package.json)
-├── go/            # Go (main.go + go.mod)
-├── python/        # Python FastAPI (main.py + requirements.txt)
-├── rust/          # Rust (src/main.rs + Cargo.toml + Dockerfile)
-├── static/        # Static HTML site (index.html)
-└── docker/        # Dockerfiles per language
+├── node-swagger/     # Express API with Swagger (OpenAPI 3.0) - port 3000
+├── node-env/         # Express app with .env config (dotenv) - port 3001
+├── php/              # PHP (index.php + composer.json) - port 8080
+├── node/             # Node.js (server.js + package.json) - port 8080
+├── go/               # Go (main.go + go.mod) - port 8080
+├── python/           # Python FastAPI (main.py + requirements.txt) - port 8000
+├── rust/             # Rust (src/main.rs + Cargo.toml + Dockerfile) - port 8080
+├── static/           # Static HTML site (index.html)
+└── docker/           # Dockerfiles per language
     ├── Dockerfile          # Node.js container
     ├── php.Dockerfile      # PHP container
     ├── python.Dockerfile   # Python container
@@ -23,6 +25,8 @@ test-projects/
 
 | Directory | Runtime | Build Command | Start Command | Port |
 |-----------|---------|---------------|---------------|------|
+| `node-swagger/` | Node.js | `npm install` | `npm start` | 3000 |
+| `node-env/` | Node.js | `npm install` | `npm start` | 3001 |
 | `php/` | PHP 8.2 | composer install | `php -S 0.0.0.0:8080` | 8080 |
 | `node/` | Node.js 22 | `npm install` | `node server.js` | 8080 |
 | `go/` | Go 1.21 | `go build -o app` | `./app` | 8080 |
@@ -38,10 +42,26 @@ test-projects/
 3. Configure the build command, start command, and port per the table above.
 4. Deploy.
 
+## Getting Started (existing Node.js projects)
+
+```bash
+# Project 1: node-swagger
+cd node-swagger
+npm install
+npm start
+
+# Project 2: node-env
+cd node-env
+npm install
+npm start
+```
+
 ## Testing
 
-Each app returns a JSON response at its root path confirming the runtime is working:
+Each app returns a response at its root path confirming the runtime is working:
 
+- **Node.js (swagger)**: `GET http://localhost:3000/` + Swagger UI at `/api-docs`
+- **Node.js (env)**: `GET http://localhost:3001/` + `/config` endpoint
 - **Node.js**: `GET http://localhost:8080/` → `{"message":"Node.js Test App",...}`
 - **Go**: `GET http://localhost:8080/` → `{"message":"Go Test App",...}`
 - **Python**: `GET http://localhost:8000/` → `{"message":"Python Test App",...}`
