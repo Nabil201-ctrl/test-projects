@@ -1,0 +1,13 @@
+{
+  "name": "deplogram-test-node",
+  "version": "1.0.0",
+  "description": "Node.js test app for Deplogram deployment testing",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "deplogram/test-php",
+  "description": "PHP test app for Deplogram deployment testing",
+  "type": "project",
+  "require": {
+    "php": "^8.1"
+  },
+  "config": {
+    "optimize-autoloader": true
+  }
+}
