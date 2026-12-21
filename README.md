@@ -27,7 +27,7 @@ test-projects/
 |-----------|---------|---------------|---------------|------|
 | `node-swagger/` | Node.js | `npm install` | `npm start` | 3000 |
 | `node-env/` | Node.js | `npm install` | `npm start` | 3001 |
-| `php/` | PHP 8.2 | composer install | `php -S 0.0.0.0:8080` | 8080 |
+| `php/` | PHP 8.2 | composer install | `php -S 0.0.0.0:$PORT` | $PORT |
 | `node/` | Node.js 22 | `npm install` | `node server.js` | 8080 |
 | `go/` | Go 1.21 | `go build -o app` | `./app` | 8080 |
 | `python/` | Python 3.11 | `pip install -r requirements.txt` | `uvicorn main:app --host 0.0.0.0 --port $PORT` | $PORT |
