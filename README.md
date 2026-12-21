@@ -30,7 +30,7 @@ test-projects/
 | `php/` | PHP 8.2 | composer install | `php -S 0.0.0.0:8080` | 8080 |
 | `node/` | Node.js 22 | `npm install` | `node server.js` | 8080 |
 | `go/` | Go 1.21 | `go build -o app` | `./app` | 8080 |
-| `python/` | Python 3.11 | `pip install -r requirements.txt` | `uvicorn main:app --host 0.0.0.0 --port 8000` | 8000 |
+| `python/` | Python 3.11 | `pip install -r requirements.txt` | `uvicorn main:app --host 0.0.0.0 --port $PORT` | $PORT |
 | `rust/` | Rust 1.75 | `cargo build --release` | `./target/release/deplogram-test-rust` | 8080 |
 | `static/` | Static | — | serve static files | — |
 | `docker/` | Docker | `docker build` | `docker run` | EXPOSE |
