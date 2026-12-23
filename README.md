@@ -67,3 +67,26 @@ Each app returns a response at its root path confirming the runtime is working:
 - **Python**: `GET http://localhost:8000/` → `{"message":"Python Test App",...}`
 - **PHP**: `GET http://localhost:8080/` → HTML page with PHP info
 - **Static**: `GET http://localhost/` → `Static Test Site` HTML
+
+## Verifying auto-redeploy
+
+Every app exposes a `GET /version` endpoint (PHP: `/?version`) that returns a deploy-specific stamp:
+
+```json
+{
+  "name": "deplogram-test-node",
+  "version": "1.0.1",
+  "runtime": "Node.js",
+  "buildTime": "2026-12-23T07:20:00.000Z",
+  "deployId": null
+}
+```
+
+Use it to confirm an auto-redeploy happened:
+
+1. Deploy the project and record `GET /version` (note `buildTime`, `deployId`, `version`).
+2. Push a code change to trigger Deplogram's auto-redeploy.
+3. Fetch `GET /version` again after redeploy.
+4. If `buildTime`/`deployId`/`version` changed, the auto-redeploy succeeded.
+
+The `buildTime` is injected at build time via the `BUILD_TIMESTAMP` build arg (see `docker/` Dockerfiles) and can be overridden by Deplogram at deploy time. The `deployId` comes from the `DEPLOY_ID` environment variable.

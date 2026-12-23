@@ -1,6 +1,6 @@
 {
   "name": "test-project-node-swagger",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Simple Node.js project with Express and Swagger API documentation",
   "main": "src/server.js",
   "scripts": {

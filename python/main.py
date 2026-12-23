@@ -2,7 +2,12 @@ from fastapi import FastAPI
 import os
 import datetime
 
-app = FastAPI(title="Python Test App", version="1.0.0")
+APP_NAME = "deplogram-test-python"
+APP_VERSION = "1.0.1"
+BUILD_TIME = os.getenv("BUILD_TIMESTAMP", datetime.datetime.utcnow().isoformat() + "Z")
+DEPLOY_ID = os.getenv("DEPLOY_ID")
+
+app = FastAPI(title="Python Test App", version=APP_VERSION)
 
 @app.get("/")
 def read_root():
@@ -17,6 +22,17 @@ def read_root():
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+@app.get("/version")
+def version():
+    return {
+        "name": APP_NAME,
+        "version": APP_VERSION,
+        "runtime": "Python",
+        "framework": "FastAPI",
+        "buildTime": BUILD_TIME,
+        "deployId": DEPLOY_ID,
+    }
 
 
 if __name__ == "__main__":

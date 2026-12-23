@@ -1,6 +1,6 @@
 {
   "name": "test-project-node-env",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Simple Node.js project demonstrating .env configuration",
   "main": "src/server.js",
   "scripts": {

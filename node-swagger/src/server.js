@@ -1,9 +1,12 @@
 const express = require('express');
 const swaggerJsdoc = require('swagger-jsdoc');
 const swaggerUi = require('swagger-ui-express');
+const pkg = require('../package.json');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const BUILD_TIME = process.env.BUILD_TIMESTAMP || new Date().toISOString();
+const DEPLOY_ID = process.env.DEPLOY_ID || null;
 
 const swaggerOptions = {
   definition: {
@@ -102,6 +105,18 @@ app.get('/health', (req, res) => {
  */
 app.post('/echo', (req, res) => {
   res.json({ echo: req.body });
+});
+
+app.get('/version', (req, res) => {
+  res.json({
+    name: pkg.name,
+    version: pkg.version,
+    runtime: 'Node.js',
+    framework: 'Express',
+    buildTime: BUILD_TIME,
+    deployId: DEPLOY_ID,
+    nodeVersion: process.version,
+  });
 });
 
 app.listen(PORT, () => {

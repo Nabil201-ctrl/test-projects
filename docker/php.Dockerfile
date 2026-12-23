@@ -1,4 +1,6 @@
 FROM php:8.2-apache
+ARG BUILD_TIMESTAMP=unknown
 WORKDIR /var/www/html
 COPY index.php .
 EXPOSE 80
+ENV BUILD_TIMESTAMP=${BUILD_TIMESTAMP}

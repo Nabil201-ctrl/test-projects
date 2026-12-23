@@ -1,12 +1,15 @@
 require('dotenv').config();
 const express = require('express');
+const pkg = require('../package.json');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
 const APP_NAME = process.env.APP_NAME || 'test-project-node-env';
-const APP_VERSION = process.env.APP_VERSION || '1.0.0';
+const APP_VERSION = process.env.APP_VERSION || pkg.version || '1.0.0';
 const ENVIRONMENT = process.env.ENVIRONMENT || 'development';
 const MESSAGE_PREFIX = process.env.MESSAGE_PREFIX || 'Hello';
+const BUILD_TIME = process.env.BUILD_TIMESTAMP || new Date().toISOString();
+const DEPLOY_ID = process.env.DEPLOY_ID || null;
 
 app.get('/', (req, res) => {
   res.json({
@@ -28,6 +31,19 @@ app.get('/config', (req, res) => {
     environment: ENVIRONMENT,
     port: PORT,
     messagePrefix: MESSAGE_PREFIX,
+  });
+});
+
+app.get('/version', (req, res) => {
+  res.json({
+    name: pkg.name,
+    version: APP_VERSION,
+    runtime: 'Node.js',
+    framework: 'Express',
+    environment: ENVIRONMENT,
+    buildTime: BUILD_TIME,
+    deployId: DEPLOY_ID,
+    nodeVersion: process.version,
   });
 });
 

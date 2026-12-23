@@ -20,6 +20,18 @@
         <p>Build command: <code>none</code> (optional)</p>
         <p>Serves: Static files directly</p>
     </div>
+    <div class="card">
+        <h2>Deploy Info</h2>
+        <p>App: <code>deplogram-test-static</code></p>
+        <p>Version: <code>1.0.1</code></p>
+        <p>Build time: <code id="buildTime">--</code></p>
+        <p>Deploy ID: <code id="deployId">--</code></p>
+    </div>
+    <script>
+        // Populated at build time by Deplogram; shown here for redeploy verification.
+        document.getElementById('buildTime').textContent = '__BUILD_TIMESTAMP__';
+        document.getElementById('deployId').textContent = '__DEPLOY_ID__';
+    </script>
     <footer>
         <p>Generated for Deplogram platform testing.</p>
     </footer>
