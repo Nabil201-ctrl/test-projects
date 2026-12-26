@@ -3,49 +3,142 @@ declare(strict_types=1);
 
 $APP_NAME = 'deplogram-test-php';
 $APP_VERSION = '1.0.1';
-$BUILD_TIME = getenv('BUILD_TIMESTAMP') ?: date('Y-m-d\TH:i:s\Z');
-$DEPLOY_ID = getenv('DEPLOY_ID') ?: null;
+$RUNTIME = 'PHP';
+$PHP_VERSION = phpversion();
+$buildTimeEnv = getenv('BUILD_TIMESTAMP');
+$buildTimeSet = $buildTimeEnv !== false;
+$BUILD_TIME = $buildTimeSet ? $buildTimeEnv : date('Y-m-d\TH:i:s\Z');
+$deployIdEnv = getenv('DEPLOY_ID');
+$DEPLOY_ID = $deployIdEnv !== false ? $deployIdEnv : null;
 
-if (!empty($_GET['version'])) {
-    header('Content-Type: application/json');
-    echo json_encode([
+function json_response(int $status, array $data): void {
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+}
+
+function path(): string {
+    if (!empty($_SERVER['PATH_INFO'])) {
+        return $_SERVER['PATH_INFO'];
+    }
+    $uri = $_SERVER['REQUEST_URI'] ?? '/';
+    $parts = parse_url($uri);
+    return $parts['path'] ?? '/';
+}
+
+function method(): string {
+    return $_SERVER['REQUEST_METHOD'] ?? 'GET';
+}
+
+function query(): array {
+    return $_GET ?: [];
+}
+
+function headers(): array {
+    $result = [];
+    foreach ($_SERVER as $key => $value) {
+        if (str_starts_with($key, 'HTTP_')) {
+            $name = str_replace(' ', '-', ucwords(strtolower(str_replace('_', ' ', substr($key, 5)))));
+            $result[$name] = $value;
+        }
+    }
+    $result['Content-Type'] = $_SERVER['CONTENT_TYPE'] ?? null;
+    $result['Content-Length'] = $_SERVER['CONTENT_LENGTH'] ?? null;
+    return array_filter($result, fn($v) => $v !== null);
+}
+
+function body(): array {
+    $raw = file_get_contents('php://input');
+    if ($raw === '' || $raw === false) {
+        return [];
+    }
+    $decoded = json_decode($raw, true);
+    return is_array($decoded) ? $decoded : ['raw' => $raw];
+}
+
+function client_ip(): string {
+    foreach (['HTTP_X_FORWARDED_FOR', 'HTTP_X_REAL_IP', 'REMOTE_ADDR'] as $key) {
+        $val = $_SERVER[$key] ?? '';
+        if ($val !== '') {
+            if ($key === 'HTTP_X_FORWARDED_FOR') {
+                $parts = explode(',', $val);
+                return trim($parts[0]);
+            }
+            return $val;
+        }
+    }
+    return 'unknown';
+}
+
+$route = path();
+
+if ($route === '/version' || (!empty($_GET['version']) && $route === '/')) {
+    json_response(200, [
         'name' => $APP_NAME,
         'version' => $APP_VERSION,
-        'runtime' => 'PHP',
-        'php_version' => phpversion(),
+        'runtime' => $RUNTIME,
+        'php_version' => $PHP_VERSION,
         'buildTime' => $BUILD_TIME,
         'deployId' => $DEPLOY_ID,
     ]);
-    exit;
+    return;
 }
-?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PHP Test App</title>
-    <style>
-        body { font-family: system-ui, sans-serif; max-width: 600px; margin: 4rem auto; padding: 0 1rem; line-height: 1.6; }
-        h1 { color: #2563eb; }
-        .card { border: 1px solid #e5e7eb; border-radius: 0.5rem; padding: 1.5rem; background: #f9fafb; }
-        code { background: #eef2ff; padding: 0.125rem 0.25rem; border-radius: 0.25rem; font-family: monospace; }
-    </style>
-</head>
-<body>
-    <h1>PHP Test App</h1>
-    <p>PHP version: <?= htmlspecialchars(phpversion()) ?></p>
-    <p>Server time: <?= htmlspecialchars(date('Y-m-d H:i:s')) ?></p>
-    <div class="card">
-        <h2>Deploy Info</h2>
-        <p>App: <?= htmlspecialchars($APP_NAME) ?></p>
-        <p>Version: <code><?= htmlspecialchars($APP_VERSION) ?></code></p>
-        <p>Build time: <code><?= htmlspecialchars($BUILD_TIME) ?></code></p>
-        <p>Deploy ID: <code><?= htmlspecialchars((string)$DEPLOY_ID) ?></code></p>
-        <p>Check <code>/?version</code> for JSON version info.</p>
-    </div>
-    <hr>
-    <h2>Environment</h2>
-    <pre><?= htmlspecialchars(print_r($_SERVER, true)) ?></pre>
-</body>
-</html>
+
+if ($route === '/health') {
+    json_response(200, [
+        'status' => 'ok',
+        'runtime' => $RUNTIME,
+        'version' => $APP_VERSION,
+        'timestamp' => date('Y-m-d\TH:i:s\Z'),
+    ]);
+    return;
+}
+
+if ($route === '/config') {
+    json_response(200, [
+        'port' => $_SERVER['SERVER_PORT'] ?? '8080',
+        'env' => getenv('APP_ENV') ?: 'development',
+        'buildTimeSet' => $buildTimeSet,
+        'deployIdSet' => $DEPLOY_ID !== null,
+        'buildTime' => $BUILD_TIME,
+        'deployId' => $DEPLOY_ID,
+    ]);
+    return;
+}
+
+if ($route === '/headers') {
+    json_response(200, [
+        'headers' => headers(),
+        'ip' => client_ip(),
+    ]);
+    return;
+}
+
+if ($route === '/ip') {
+    json_response(200, ['ip' => client_ip()]);
+    return;
+}
+
+if ($route === '/echo') {
+    json_response(200, [
+        'method' => method(),
+        'path' => $route,
+        'query' => query(),
+        'headers' => headers(),
+        'body' => body(),
+        'ip' => client_ip(),
+    ]);
+    return;
+
+// root
+}
+json_response(200, [
+    'message' => 'PHP Test App',
+    'runtime' => $RUNTIME,
+    'php_version' => $PHP_VERSION,
+    'path' => $route,
+    'method' => method(),
+    'timestamp' => date('Y-m-d\TH:i:s\Z'),
+    'buildTime' => $BUILD_TIME,
+    'deployId' => $DEPLOY_ID,
+]);

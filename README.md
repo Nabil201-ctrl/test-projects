@@ -65,8 +65,25 @@ Each app returns a response at its root path confirming the runtime is working:
 - **Node.js**: `GET http://localhost:8080/` → `{"message":"Node.js Test App",...}`
 - **Go**: `GET http://localhost:8080/` → `{"message":"Go Test App",...}`
 - **Python**: `GET http://localhost:8000/` → `{"message":"Python Test App",...}`
-- **PHP**: `GET http://localhost:8080/` → HTML page with PHP info
+- **PHP**: `GET http://localhost:8080/` → JSON app info
+- **Rust**: `GET http://localhost:8080/` → `{"message":"Rust Test App",...}`
 - **Static**: `GET http://localhost/` → `Static Test Site` HTML
+
+### Broad service endpoints (all dynamic runtimes)
+
+Every Go, Node.js, Python, PHP, and Rust app exposes the same set of endpoints for cross-runtime testing:
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/` | GET | App info: message, runtime, version, path, method, timestamp, buildTime, deployId |
+| `/health` | GET | Health check: `{status, runtime, version, timestamp}` |
+| `/version` | GET | Deploy stamp: `{name, version, runtime, buildTime, deployId}` |
+| `/echo` | GET/POST | Echoes request: method, path, query, headers, body, ip |
+| `/config` | GET | Sanitized config: port, env, buildTimeSet, deployIdSet, buildTime, deployId |
+| `/headers` | GET | Request headers + client ip |
+| `/ip` | GET | Client ip: `{ip}` |
+
+The `buildTime` is injected at build time via the `BUILD_TIMESTAMP` build arg/env (see `docker/` Dockerfiles) or `-ldflags` for Go, and can be overridden by Deplogram at deploy time. The `deployId` comes from the `DEPLOY_ID` environment variable.
 
 ## Verifying auto-redeploy
 

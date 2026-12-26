@@ -1,0 +1,6 @@
+@DeplogramTestNet_HostAddress = http://localhost:5229
+
+GET {{DeplogramTestNet_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
