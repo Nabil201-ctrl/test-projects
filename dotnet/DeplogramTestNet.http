@@ -4,3 +4,20 @@ GET {{DeplogramTestNet_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+GET {{DeplogramTestNet_HostAddress}}/health
+Accept: application/json
+
+###
+
+POST {{DeplogramTestNet_HostAddress}}/api/tasks
+Content-Type: application/json
+
+{
+  "title": "Verify deployment telemetry"
+}
+
+###
+
+GET {{DeplogramTestNet_HostAddress}}/api/tasks
+Accept: application/json
