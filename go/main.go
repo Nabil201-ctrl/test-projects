@@ -22,18 +22,18 @@ import (
 var buildTime string
 
 const (
-	appName        = "deplogram-test-go"
-	version        = "1.0.2"
-	runtime        = "Go"
-	portEnv        = "PORT"
-	buildTimeEnv   = "BUILD_TIMESTAMP"
-	deployIDEnv    = "DEPLOY_ID"
-	envEnv         = "GO_ENV"
-	defaultPort    = "8080"
-	readTimeout    = 10 * time.Second
-	writeTimeout   = 10 * time.Second
-	idleTimeout    = 120 * time.Second
-	shutdownGrace  = 10 * time.Second
+	appName       = "deplogram-test-go"
+	version       = "1.1.0"
+	runtime       = "Go"
+	portEnv       = "PORT"
+	buildTimeEnv  = "BUILD_TIMESTAMP"
+	deployIDEnv   = "DEPLOY_ID"
+	envEnv        = "GO_ENV"
+	defaultPort   = "8080"
+	readTimeout   = 10 * time.Second
+	writeTimeout  = 10 * time.Second
+	idleTimeout   = 120 * time.Second
+	shutdownGrace = 10 * time.Second
 )
 
 var startTime = time.Now()
@@ -47,12 +47,12 @@ func requestID() string {
 }
 
 type metrics struct {
-	mu           sync.Mutex
-	byMethod     map[string]uint64
-	byPath       map[string]uint64
-	byStatus     map[string]uint64
-	errorsTotal  uint64
-	active       int64
+	mu          sync.Mutex
+	byMethod    map[string]uint64
+	byPath      map[string]uint64
+	byStatus    map[string]uint64
+	errorsTotal uint64
+	active      int64
 }
 
 func newMetrics() *metrics {
@@ -85,7 +85,7 @@ func (m *metrics) snapshot() map[string]any {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return map[string]any{
-		"total":          atomic.LoadUint64(&m.errorsTotal) + 0, // placeholder replaced below
+		"total":          atomic.LoadUint64(&requestsTotal),
 		"byMethod":       copyMap(m.byMethod),
 		"byPath":         copyMap(m.byPath),
 		"byStatus":       copyMap(m.byStatus),
@@ -103,9 +103,9 @@ func copyMap(src map[string]uint64) map[string]uint64 {
 }
 
 var (
-	metricsRegistry  = newMetrics()
-	requestsTotal    uint64
-	logger           = slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	metricsRegistry = newMetrics()
+	requestsTotal   uint64
+	logger          = slog.New(slog.NewJSONHandler(os.Stdout, nil))
 )
 
 func nowISO() string {
@@ -177,7 +177,6 @@ func recoveryMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if rec := recover(); rec != nil {
-				atomic.AddUint64(&metricsRegistry.errorsTotal, 1)
 				logger.Error("panic recovered",
 					append([]any{"path", r.URL.Path, "method", r.Method, "recover", fmt.Sprintf("%v", rec)}, logAttrs()...)...)
 				writeJSON(w, http.StatusInternalServerError, map[string]any{
@@ -208,10 +207,31 @@ func metricsMiddleware(next http.Handler) http.Handler {
 		atomic.AddUint64(&requestsTotal, 1)
 		atomic.AddInt64(&metricsRegistry.active, 1)
 		defer atomic.AddInt64(&metricsRegistry.active, -1)
-		metricsRegistry.incMethod(r.Method)
-		metricsRegistry.incPath(r.URL.Path)
+		method := r.Method
+		switch method {
+		case "GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS":
+		default:
+			method = "OTHER"
+		}
+		metricsRegistry.incMethod(method)
+		path := r.URL.Path
+		if strings.HasPrefix(path, "/api/tasks/") {
+			path = "/api/tasks/:id"
+		} else if _, ok := routes[path]; !ok && path != "/api/tasks" && path != "/api/stats" {
+			path = "/not-found"
+		}
+		metricsRegistry.incPath(path)
+		record := &statusRecorder{ResponseWriter: w}
 		start := time.Now()
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(record, r)
+		status := record.status
+		if status == 0 {
+			status = http.StatusOK
+		}
+		metricsRegistry.incStatus(status)
+		if status >= 500 {
+			atomic.AddUint64(&metricsRegistry.errorsTotal, 1)
+		}
 		duration := time.Since(start)
 		logger.Info("request completed",
 			"requestId", r.Header.Get("X-Request-ID"),
@@ -225,7 +245,7 @@ func metricsMiddleware(next http.Handler) http.Handler {
 func corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Request-ID")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
@@ -236,28 +256,8 @@ func corsMiddleware(next http.Handler) http.Handler {
 }
 
 func timeoutMiddleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), readTimeout)
-		defer cancel()
-		r = r.WithContext(ctx)
-		done := make(chan struct{})
-		go func() {
-			defer close(done)
-			next.ServeHTTP(w, r)
-		}()
-		select {
-		case <-done:
-			return
-		case <-ctx.Done():
-			atomic.AddUint64(&metricsRegistry.errorsTotal, 1)
-			writeJSON(w, http.StatusServiceUnavailable, map[string]any{
-				"error":        "request timeout",
-				"requestId":    r.Header.Get("X-Request-ID"),
-				"timeoutMs":    readTimeout.Milliseconds(),
-				"timestamp":    nowISO(),
-			})
-		}
-	})
+	// The standard handler synchronizes timeout responses with late writes.
+	return http.TimeoutHandler(next, readTimeout, `{"error":"request timeout"}`)
 }
 
 func validateConfig() error {
@@ -265,8 +265,9 @@ func validateConfig() error {
 	if port == "" {
 		port = defaultPort
 	}
-	if _, err := strconv.Atoi(port); err != nil {
-		return fmt.Errorf("invalid PORT %q: %w", port, err)
+	value, err := strconv.Atoi(port)
+	if err != nil || value < 1 || value > 65535 {
+		return fmt.Errorf("PORT must be an integer between 1 and 65535")
 	}
 	return nil
 }
@@ -306,14 +307,14 @@ type versionResp struct {
 }
 
 type configResp struct {
-	Port            string `json:"port"`
-	Env             string `json:"env,omitempty"`
-	BuildTimeSet    bool   `json:"buildTimeSet"`
-	DeployIdSet     bool   `json:"deployIdSet"`
-	BuildTime       string `json:"buildTime,omitempty"`
-	DeployId        string `json:"deployId,omitempty"`
-	RequestTimeoutMs int64 `json:"requestTimeoutMs"`
-	RequestID       string `json:"requestId"`
+	Port             string `json:"port"`
+	Env              string `json:"env,omitempty"`
+	BuildTimeSet     bool   `json:"buildTimeSet"`
+	DeployIdSet      bool   `json:"deployIdSet"`
+	BuildTime        string `json:"buildTime,omitempty"`
+	DeployId         string `json:"deployId,omitempty"`
+	RequestTimeoutMs int64  `json:"requestTimeoutMs"`
+	RequestID        string `json:"requestId"`
 }
 
 type echoResp struct {
@@ -339,7 +340,7 @@ type metricsResp struct {
 }
 
 type ipResp struct {
-	IP       string `json:"ip"`
+	IP        string `json:"ip"`
 	RequestID string `json:"requestId"`
 }
 
@@ -505,6 +506,40 @@ func router(w http.ResponseWriter, r *http.Request) {
 	notFoundHandler(w, r)
 }
 
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *statusRecorder) WriteHeader(status int) {
+	if w.status != 0 {
+		return
+	}
+	w.status = status
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *statusRecorder) Write(body []byte) (int, error) {
+	if w.status == 0 {
+		w.WriteHeader(http.StatusOK)
+	}
+	return w.ResponseWriter.Write(body)
+}
+
+func (w *statusRecorder) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+func newHandler() http.Handler {
+	tasks := newTaskStore()
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/tasks", tasks.handleTasks)
+	mux.HandleFunc("/api/tasks/", tasks.handleTask)
+	mux.HandleFunc("/api/stats", tasks.handleStats)
+	mux.HandleFunc("/", router)
+	return requestIDMiddleware(metricsMiddleware(recoveryMiddleware(
+		timeoutMiddleware(corsMiddleware(http.MaxBytesHandler(mux, maxRequestBody))),
+	)))
+}
+
 func main() {
 	if err := validateConfig(); err != nil {
 		logger.Error("invalid configuration", "error", err)
@@ -516,14 +551,9 @@ func main() {
 		port = defaultPort
 	}
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("/", router)
-
-	handler := timeoutMiddleware(corsMiddleware(metricsMiddleware(requestIDMiddleware(recoveryMiddleware(mux)))))
-
 	srv := &http.Server{
 		Addr:         ":" + port,
-		Handler:      handler,
+		Handler:      newHandler(),
 		ReadTimeout:  readTimeout,
 		WriteTimeout: writeTimeout,
 		IdleTimeout:  idleTimeout,
